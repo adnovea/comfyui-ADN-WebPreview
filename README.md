@@ -79,6 +79,13 @@ A standalone custom node for **ComfyUI** designed for real-time remote previewin
    ```
 4. Restart ComfyUI.
 
+<br>
+
+### Upgrade
+
+Updating is not supported. Please delete the existing folder first, then perform a fresh installation..
+<br>
+
 ---
 
 ## Repository Structure
