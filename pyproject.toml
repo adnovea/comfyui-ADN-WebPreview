@@ -1,0 +1,16 @@
+[project]
+name = "comfyui-adn-webpreview"
+description = "Universal real-time web preview node for ComfyUI supporting images, frame-by-frame videos (WebP), audio (MP3/WAV), masks, text, JSON, and ComfyUI objects over WebSocket."
+version = "1.0.0"
+license = { file = "LICENSE" }
+dependencies = [
+    "soundfile"
+]
+
+[project.urls]
+Repository = "https://github.com"
+
+[tool.comfy]
+PublisherId = "adn"
+DisplayName = "ComfyUI-ADN-Webpreview"
+Icon = "https://avatars.githubusercontent.com/u/44359861?v=4" # Optional URL to your node pack icon (PNG/SVG, max 800x400px)
