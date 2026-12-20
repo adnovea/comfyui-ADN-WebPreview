@@ -26,7 +26,7 @@ const VIEWER_NAME = "ADN Media Viewer";
 const VIEWER_VERSION = "v2.0.0";
 const VIEWER_DATE = "December 19, 2026";
 const VIEWER_CREDITS = `AdNovea® - ©2005-${new Date().getFullYear()}`;
-const VIEWER_WEBSITE = "https://github.com/adnovea/comfyui-ADN-toolbox";
+const VIEWER_WEBSITE = "https://github.com/adnovea/comfyui-ADN-WebPreview";
 const VIEWER_COPYRIGHT = "Licence GPL3";
 
 

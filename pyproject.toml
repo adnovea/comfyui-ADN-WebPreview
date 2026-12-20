@@ -8,7 +8,7 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com"
+Repository = "https://github.com/adnovea/comfyui-ADN-WebPreview"
 
 [tool.comfy]
 PublisherId = "adn"
