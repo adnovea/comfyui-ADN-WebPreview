@@ -1,11 +1,9 @@
 [project]
 name = "comfyui-adn-webpreview"
-description = "Universal real-time web preview node for ComfyUI supporting images, frame-by-frame videos (WebP), audio (MP3/WAV), masks, text, JSON, and ComfyUI objects over WebSocket."
+description = "Turn any LAN device into a real-time remote display for ComfyUI, streaming images, videos (WebP), audio, masks, text, and JSON via WebSocket"
 version = "1.0.0"
 license = { file = "LICENSE" }
-dependencies = [
-    "soundfile"
-]
+dependencies = [ "soundfile" ]
 
 [project.urls]
 Repository = "https://github.com/adnovea/comfyui-ADN-WebPreview"
