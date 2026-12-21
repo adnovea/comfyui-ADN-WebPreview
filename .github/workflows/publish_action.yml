@@ -1,0 +1,45 @@
+# ==============================================================================
+# PURPOSE:
+# Automates publishing this ComfyUI custom node to the official Comfy Registry
+# (registry.comfy.org), making it available in ComfyUI-Manager.
+#
+# PORTABILITY:
+# This workflow is 100% generic and reusable across any ComfyUI node repository
+# without code changes, provided the prerequisites below are met.
+#
+# HOW TO USE:
+# 1. Generate a Personal Access Token on registry.comfy.org.
+# 2. Save it in this GitHub repo: Settings > Secrets and variables > Actions
+#    under the exact secret name: REGISTRY_ACCESS_TOKEN
+# 3. Ensure a valid 'pyproject.toml' file exists at the repository root.
+# 4. Update the 'version' field in 'pyproject.toml' and push to 'main' (or
+#    trigger manually via the GitHub "Actions" tab).
+# ==============================================================================
+
+name: Publish to Comfy registry
+
+on:
+  # Allows manual execution from the GitHub Actions tab
+  workflow_dispatch:
+  # Automatically runs when pyproject.toml is updated on the main branch
+  push:
+    branches:
+      - main # Change to 'master' if your default branch uses that name
+    paths:
+      - "pyproject.toml"
+
+jobs:
+  publish-node:
+    name: Publish Custom Node to registry
+    runs-on: ubuntu-latest
+    steps:
+      # Downloads the repository files onto the runner
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      # Packages and uploads the node using the official Comfy-Org action
+      - name: Publish Custom Node
+        uses: Comfy-Org/publish-node-action@main
+        with:
+          # Reads the API key stored in your repository secrets
+          personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
