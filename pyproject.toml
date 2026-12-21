@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-adn-webpreview"
-description = "Turn any LAN device into a real-time remote display for ComfyUI, streaming images, videos (WebP), audio, masks, text, and JSON via WebSocket"
+description = "Turn any LAN device into a real-time remote display for ComfyUI, streaming images, videos (WebP), audio, masks, text, and JSON via WebSocket."
 version = "1.0.0"
 license = { file = "LICENSE" }
 dependencies = [ "soundfile" ]
