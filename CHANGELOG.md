@@ -1,6 +1,6 @@
 # Version 1.0.3
 
-Improve audio file thumbnail management and card display.
+Improve audio file thumbnail management and card display. 
 <br>
 
 # Version 1.0.2
