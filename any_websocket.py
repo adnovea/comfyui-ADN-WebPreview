@@ -350,12 +350,37 @@ class Any_Web_Preview_Node:
                     width, height = pil_img.size
                 frames_b64.append(self._encode_pil_webp(pil_img, quality))
 
+            # Extract and encode embedded audio track if available
+            video_audio = None
+            raw_audio = getattr(components, "audio", None)
+            if raw_audio is None and hasattr(any_input, "get_audio") and callable(any_input.get_audio):
+                raw_audio = any_input.get_audio()
+
+            if isinstance(raw_audio, dict) and "waveform" in raw_audio and "sample_rate" in raw_audio:
+                waveform = raw_audio["waveform"]
+                sample_rate = int(raw_audio["sample_rate"])
+                if waveform is not None and waveform.numel() > 0 and sample_rate > 0:
+                    if waveform.ndim == 3:
+                        waveform = waveform[0]
+                    elif waveform.ndim == 1:
+                        waveform = waveform.unsqueeze(0)
+                    wav_np = waveform.detach().cpu().float().numpy()
+                    channels = wav_np.shape[0]
+                    b64_str, mime_type = self._encode_audio_mp3(wav_np, sample_rate, quality)
+                    video_audio = {
+                        "b64": b64_str,
+                        "mime": mime_type,
+                        "sample_rate": sample_rate,
+                        "channels": channels,
+                    }
+
             payload = json.dumps({
                 "timestamp": time.time(),
                 "videos": [{
                     "type": "video",
                     "mime": "image/webp",
                     "frames_b64": frames_b64,
+                    "audio": video_audio,
                     "w": width,
                     "h": height,
                     "fps": round(fps, 2),

@@ -26,7 +26,7 @@ const VIEWER_NAME = "ADN Media Viewer";
 const VIEWER_VERSION = "v2.0.0";
 const VIEWER_DATE = "December 19, 2026";
 const VIEWER_CREDITS = `AdNovea® - ©2005-${new Date().getFullYear()}`;
-const VIEWER_WEBSITE = "https://github.com/adnovea/comfyui-ADN-WebPreview";
+const VIEWER_WEBSITE = "https://github.com";
 const VIEWER_COPYRIGHT = "Licence GPL3";
 
 
@@ -536,6 +536,12 @@ function resetFullscreenTransform() {
         updateToolbarInfo();
         return;
     }
+    // Keep audio cover art managed by CSS layout without inline image transform
+    if (target.meta && (target.meta.mediaType === "audio" || target.meta.type === "audio")) {
+        target.img.style.transform = "";
+        updateToolbarInfo();
+        return;
+    }
 
     const vp = getViewportSize();
     const imgW = target.meta.w || target.img.naturalWidth || 1;
@@ -607,27 +613,7 @@ function hideMetadataTooltip() {
     }
 }
 
-function showMetadataTooltip(metadata, clientX, clientY) {
-    const tip = tooltipEl || document.getElementById("metadata-tooltip");
-    if (!tip || !metadata || typeof metadata !== "object") {
-        return;
-    }
-    const entries = Object.entries(metadata).filter(
-        ([k, v]) => k && v !== null && v !== undefined && String(v).trim() !== ""
-    );
-    if (entries.length === 0) {
-        return;
-    }
-
-    tip.innerHTML = entries
-        .map(([key, val]) => {
-            const displayVal = (typeof val === "object" && val !== null) ? JSON.stringify(val) : String(val);
-            return `<div class="meta-row"><span class="meta-key">${escapeHtml(key)} :</span> ${escapeHtml(displayVal)}</div>`;
-        })
-        .join("");
-
-    tip.style.display = "block";
-
+function positionMetadataTooltip(tip, clientX, clientY) {
     const offset = 14;
     const rect = tip.getBoundingClientRect();
     let left = clientX + offset;
@@ -642,6 +628,44 @@ function showMetadataTooltip(metadata, clientX, clientY) {
 
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
+}
+
+function showMetadataTooltip(metadata, clientX, clientY) {
+    const tip = tooltipEl || document.getElementById("metadata-tooltip");
+    if (!tip || !metadata || typeof metadata !== "object") {
+        return;
+    }
+    const entries = Object.entries(metadata).filter(
+        ([k, v]) => k && v !== null && v !== undefined && String(v).trim() !== ""
+    );
+    if (entries.length === 0) {
+        return;
+    }
+
+    tip.innerHTML = entries
+        .map(([key, val]) => {
+            // Display 'thumbnail' Data URI as an image preview fitted to tooltip width
+            if (key === "thumbnail" && typeof val === "string" && val.startsWith("data:image/")) {
+                return `<div class="meta-row"><span class="meta-key">${escapeHtml(key)} :</span><img class="meta-thumbnail" src="${escapeHtml(val)}" alt="thumbnail" /></div>`;
+            }
+
+            const displayVal = (typeof val === "object" && val !== null) ? JSON.stringify(val) : String(val);
+            return `<div class="meta-row"><span class="meta-key">${escapeHtml(key)} :</span> ${escapeHtml(displayVal)}</div>`;
+        })
+        .join("");
+
+    tip.style.display = "block";
+    positionMetadataTooltip(tip, clientX, clientY);
+
+    // Reposition tooltip once the thumbnail image finishes decoding
+    const thumbImg = tip.querySelector(".meta-thumbnail");
+    if (thumbImg && !thumbImg.complete) {
+        thumbImg.addEventListener("load", () => {
+            if (tip.style.display === "block") {
+                positionMetadataTooltip(tip, clientX, clientY);
+            }
+        }, { once: true });
+    }
 }
 
 function bindHoverMetadata(element, metadata) {
@@ -764,13 +788,57 @@ async function attachAnimatedWebpPlayer(mediaObj, canvasEl, onFrameStep) {
     return controller;
 }
 
+
 let activeVideoTimers = [];
+let activeVideoAudios = [];
+
+function formatMediaTime(seconds) {
+    const safeSec = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+    const mins = Math.floor(safeSec / 60);
+    const secs = Math.floor(safeSec % 60);
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function base64ToBlobUrl(b64Data, mimeType) {
+    const byteChars = atob(b64Data);
+    const byteNumbers = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) {
+        byteNumbers[i] = byteChars.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: mimeType });
+    return URL.createObjectURL(blob);
+}
 
 function renderGallery() {
     hideMetadataTooltip();
 
+    // Preserve playback position and play/pause state for standalone audio items before re-rendering
+    const existingItems = viewerEl.querySelectorAll(".item");
+    existingItems.forEach((itemEl, idx) => {
+        const audioEl = itemEl.querySelector("audio");
+        const mediaObj = mediaList[idx];
+        if (audioEl && mediaObj && (mediaObj.mediaType === "audio" || mediaObj.type === "audio")) {
+            mediaObj.savedTime = audioEl.currentTime || 0;
+            mediaObj.wasPlaying = !audioEl.paused;
+            mediaObj.savedVolume = audioEl.volume;
+            mediaObj.savedMuted = audioEl.muted;
+        }
+    });
+
     activeVideoTimers.forEach((id) => clearInterval(id));
     activeVideoTimers = [];
+
+    activeVideoAudios.forEach((entry) => {
+        try {
+            entry.audio.pause();
+            entry.audio.src = "";
+            if (entry.blobUrl) {
+                URL.revokeObjectURL(entry.blobUrl);
+            }
+        } catch (_) {}
+    });
+    activeVideoAudios = [];
 
     const navButtons = Array.from(viewerEl.querySelectorAll(".nav-btn"));
     viewerEl.innerHTML = "";
@@ -789,6 +857,7 @@ function renderGallery() {
         const isVideo = mediaObj.mediaType === "video" || mediaObj.type === "video";
         const isText = mediaObj.mediaType === "text" || mediaObj.type === "text";
 
+        // TEXT CARD
         if (isText) {
             badge.textContent = `#${index + 1} (${mediaObj.data_type || "TEXT"} \u2022 ${mediaObj.lines} L \u2022 ${mediaObj.chars} C)`;
             card.appendChild(badge);
@@ -862,20 +931,26 @@ function renderGallery() {
             body.appendChild(pre);
             card.appendChild(body);
         }
+            
         else if (isAudio) {
-            badge.textContent = `#${index + 1} (${mediaObj.duration}s • ${mediaObj.sample_rate}Hz • ${mediaObj.channels}ch)`;
+            badge.textContent = `#${index + 1} (${mediaObj.duration}s � ${mediaObj.sample_rate}Hz � ${mediaObj.channels}ch)`;
 
             const body = document.createElement("div");
             body.className = "audio-card-body";
 
-            const icon = document.createElement("div");
-            icon.className = "audio-icon";
-            icon.innerHTML = "&#127925;";
+            const thumbUri = (mediaObj.metadata && typeof mediaObj.metadata.thumbnail === "string" && mediaObj.metadata.thumbnail.startsWith("data:image/"))
+                ? mediaObj.metadata.thumbnail
+                : null;
 
-            const audioEl = document.createElement("audio");
-            audioEl.controls = true;
-            audioEl.preload = "metadata";
-            audioEl.src = `data:${mediaObj.mime || "audio/mpeg"};base64,${mediaObj.b64}`;
+            // Create the <audio> element once and reuse it across grid/single view switches
+            if (!mediaObj.audioElement) {
+                const audioEl = document.createElement("audio");
+                audioEl.controls = true;
+                audioEl.preload = "metadata";
+                audioEl.src = `data:${mediaObj.mime || "audio/mpeg"};base64,${mediaObj.b64}`;
+                mediaObj.audioElement = audioEl;
+            }
+            const audioEl = mediaObj.audioElement;
 
             body.addEventListener("click", (event) => {
                 if (event.target === audioEl) {
@@ -889,11 +964,33 @@ function renderGallery() {
                 }
             });
 
-            body.appendChild(icon);
+            if (thumbUri) {
+                // Display thumbnail cover art above the audio player bar
+                body.classList.add("has-thumbnail");
+                const coverImg = document.createElement("img");
+                coverImg.className = "audio-cover-art";
+                coverImg.src = thumbUri;
+                coverImg.alt = mediaObj.filename || "Cover art";
+                coverImg.draggable = false;
+                coverImg.addEventListener("dragstart", (event) => {
+                    event.preventDefault();
+                });
+                body.appendChild(coverImg);
+            } else {
+                const icon = document.createElement("div");
+                icon.className = "audio-icon";
+                icon.innerHTML = "&#127925;";
+                body.appendChild(icon);
+            }
+
             body.appendChild(audioEl);
             card.appendChild(badge);
             card.appendChild(body);
-        } else if (isVideo) {
+        }
+            
+
+        // VIDEO CARD
+        else if (isVideo) {
             const frames = Array.isArray(mediaObj.frames_b64) && mediaObj.frames_b64.length > 0
                 ? mediaObj.frames_b64
                 : (mediaObj.b64 ? [mediaObj.b64] : []);
@@ -904,9 +1001,19 @@ function renderGallery() {
             if (typeof mediaObj.frameIndex !== "number" || mediaObj.frameIndex >= frames.length) {
                 mediaObj.frameIndex = 0;
             }
+            if (typeof mediaObj.volume !== "number") {
+                mediaObj.volume = 1.0;
+            }
+            if (typeof mediaObj.isMuted !== "boolean") {
+                mediaObj.isMuted = false;
+            }
 
+            const fps = mediaObj.fps || 24;
+            const totalDuration = typeof mediaObj.duration === "number"
+                ? mediaObj.duration
+                : (frames.length / fps);
             const mime = mediaObj.mime || "image/webp";
-            badge.textContent = `#${index + 1} (${mediaObj.w}x${mediaObj.h} • ${mediaObj.fps}fps • ${mediaObj.duration}s)`;
+            badge.textContent = `#${index + 1} (${mediaObj.w}x${mediaObj.h} � ${fps}fps � ${totalDuration}s)`;
 
             const img = document.createElement("img");
             img.src = frames.length > 0 ? `data:${mime};base64,${frames[mediaObj.frameIndex]}` : "";
@@ -932,77 +1039,201 @@ function renderGallery() {
             card.appendChild(badge);
             card.appendChild(img);
 
+            // Embedded audio track via Blob URL for cross-browser compatibility (Firefox/Chrome/Edge)
+            const hasAudio = Boolean(mediaObj.audio && mediaObj.audio.b64);
+            let videoAudioEl = null;
+            if (hasAudio) {
+                const audioMime = mediaObj.audio.mime || "audio/mpeg";
+                const blobUrl = base64ToBlobUrl(mediaObj.audio.b64, audioMime);
+                videoAudioEl = new Audio();
+                videoAudioEl.preload = "auto";
+                videoAudioEl.src = blobUrl;
+                videoAudioEl.volume = mediaObj.volume;
+                videoAudioEl.muted = mediaObj.isMuted;
+                videoAudioEl.load();
+                activeVideoAudios.push({ audio: videoAudioEl, blobUrl });
+            }
+
             const controlsBar = document.createElement("div");
             controlsBar.className = "webp-controls";
             controlsBar.addEventListener("click", (event) => event.stopPropagation());
             controlsBar.addEventListener("mousedown", (event) => event.stopPropagation());
 
-            const btnGroup = document.createElement("div");
-            btnGroup.className = "webp-btn-group";
+            const playSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
+            const pauseSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>`;
+            const volOnSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
+            const volMuteSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
 
             const playPauseBtn = document.createElement("button");
             playPauseBtn.type = "button";
             playPauseBtn.className = "webp-btn";
+            playPauseBtn.style.display = "inline-flex";
+            playPauseBtn.style.alignItems = "center";
+            playPauseBtn.style.justifyContent = "center";
 
-            const rewindBtn = document.createElement("button");
-            rewindBtn.type = "button";
-            rewindBtn.className = "webp-btn";
-            rewindBtn.textContent = "⏮";
+            const seekSlider = document.createElement("input");
+            seekSlider.type = "range";
+            seekSlider.className = "webp-seek";
+            seekSlider.min = "0";
+            seekSlider.max = String(Math.max(0, frames.length - 1));
+            seekSlider.step = "1";
+            seekSlider.value = String(mediaObj.frameIndex);
 
-            const statusSpan = document.createElement("span");
-            statusSpan.className = "webp-status";
+            const timeSpan = document.createElement("span");
+            timeSpan.className = "webp-time";
+
+            const metaSpan = document.createElement("span");
+            metaSpan.className = "webp-meta";
+            metaSpan.textContent = `${fps} fps � ${totalDuration}s`;
+
+            const volGroup = document.createElement("div");
+            volGroup.className = "webp-vol-group";
+
+            const muteBtn = document.createElement("button");
+            muteBtn.type = "button";
+            muteBtn.className = "webp-btn";
+            muteBtn.style.display = "inline-flex";
+            muteBtn.style.alignItems = "center";
+            muteBtn.style.justifyContent = "center";
+            muteBtn.disabled = !hasAudio;
+
+            const volSlider = document.createElement("input");
+            volSlider.type = "range";
+            volSlider.className = "webp-vol";
+            volSlider.min = "0";
+            volSlider.max = "1";
+            volSlider.step = "0.05";
+            volSlider.value = String(mediaObj.volume);
+            volSlider.disabled = !hasAudio;
+
+            const syncAudioPosition = () => {
+                if (!videoAudioEl) return;
+                const targetTime = mediaObj.frameIndex / fps;
+                try {
+                    if (Number.isFinite(videoAudioEl.duration) && videoAudioEl.duration > 0) {
+                        videoAudioEl.currentTime = Math.min(targetTime, videoAudioEl.duration);
+                    } else {
+                        videoAudioEl.currentTime = targetTime;
+                    }
+                } catch (_) {}
+            };
 
             const refreshBarUI = () => {
-                playPauseBtn.textContent = mediaObj.isPaused ? "▶" : "⏸";
-                const dotColor = mediaObj.isPaused ? "#ff9800" : "#4caf50";
-                const currentFrameNum = frames.length > 0 ? mediaObj.frameIndex + 1 : 0;
-                statusSpan.innerHTML = `<span class="webp-dot" style="color:${dotColor};">●</span> ${currentFrameNum}/${frames.length} &nbsp;|&nbsp; ${mediaObj.fps} fps &bull; ${mediaObj.duration}s`;
+                playPauseBtn.innerHTML = mediaObj.isPaused ? playSvg : pauseSvg;
+                seekSlider.value = String(mediaObj.frameIndex);
+                const elapsedSec = frames.length > 0 ? (mediaObj.frameIndex / fps) : 0;
+                timeSpan.textContent = `${formatMediaTime(elapsedSec)} / ${formatMediaTime(totalDuration)}`;
+
+                if (!hasAudio || mediaObj.isMuted || mediaObj.volume === 0) {
+                    muteBtn.innerHTML = volMuteSvg;
+                } else {
+                    muteBtn.innerHTML = volOnSvg;
+                }
             };
 
             let intervalId = null;
-            const intervalMs = Math.max(10, Math.round(1000 / (mediaObj.fps || 24)));
+            const intervalMs = Math.max(10, Math.round(1000 / fps));
+
+            const pausePlayback = () => {
+                mediaObj.isPaused = true;
+                clearInterval(intervalId);
+                if (videoAudioEl && !videoAudioEl.paused) {
+                    videoAudioEl.pause();
+                }
+                refreshBarUI();
+            };
 
             const startPlayback = () => {
                 clearInterval(intervalId);
                 if (frames.length <= 1) return;
+                mediaObj.isPaused = false;
+
+                if (videoAudioEl) {
+                    syncAudioPosition();
+                    const playPromise = videoAudioEl.play();
+                    if (playPromise !== undefined) {
+                        playPromise.catch((err) => {
+                            console.warn("[ADN Web Viewer] Audio playback warning:", err);
+                        });
+                    }
+                }
+
                 intervalId = setInterval(() => {
                     if (mediaObj.isPaused) return;
-                    mediaObj.frameIndex = (mediaObj.frameIndex + 1) % frames.length;
+                    const nextIndex = mediaObj.frameIndex + 1;
+                    if (nextIndex >= frames.length) {
+                        mediaObj.frameIndex = 0;
+                        if (videoAudioEl) {
+                            videoAudioEl.currentTime = 0;
+                            videoAudioEl.play().catch(() => {});
+                        }
+                    } else {
+                        mediaObj.frameIndex = nextIndex;
+                    }
                     img.src = `data:${mime};base64,${frames[mediaObj.frameIndex]}`;
                     refreshBarUI();
                 }, intervalMs);
                 activeVideoTimers.push(intervalId);
+                refreshBarUI();
             };
 
             playPauseBtn.addEventListener("click", () => {
-                mediaObj.isPaused = !mediaObj.isPaused;
                 if (mediaObj.isPaused) {
-                    clearInterval(intervalId);
-                } else {
                     startPlayback();
+                } else {
+                    pausePlayback();
                 }
+            });
+
+            seekSlider.addEventListener("input", () => {
+                if (!mediaObj.isPaused) {
+                    pausePlayback();
+                }
+                mediaObj.frameIndex = parseInt(seekSlider.value, 10) || 0;
+                if (frames.length > 0) {
+                    img.src = `data:${mime};base64,${frames[mediaObj.frameIndex]}`;
+                }
+                syncAudioPosition();
                 refreshBarUI();
             });
 
-            rewindBtn.addEventListener("click", () => {
-                mediaObj.frameIndex = 0;
-                if (frames.length > 0) {
-                    img.src = `data:${mime};base64,${frames[0]}`;
+            muteBtn.addEventListener("click", () => {
+                if (!videoAudioEl) return;
+                mediaObj.isMuted = !mediaObj.isMuted;
+                videoAudioEl.muted = mediaObj.isMuted;
+                refreshBarUI();
+            });
+
+            volSlider.addEventListener("input", () => {
+                if (!videoAudioEl) return;
+                mediaObj.volume = parseFloat(volSlider.value);
+                videoAudioEl.volume = mediaObj.volume;
+                if (mediaObj.volume > 0 && mediaObj.isMuted) {
+                    mediaObj.isMuted = false;
+                    videoAudioEl.muted = false;
                 }
                 refreshBarUI();
             });
 
             if (mediaObj.isPaused === false) {
                 startPlayback();
+            } else {
+                refreshBarUI();
             }
 
-            refreshBarUI();
-            btnGroup.appendChild(playPauseBtn);
-            btnGroup.appendChild(rewindBtn);
-            controlsBar.appendChild(btnGroup);
-            controlsBar.appendChild(statusSpan);
+            volGroup.appendChild(muteBtn);
+            volGroup.appendChild(volSlider);
+
+            controlsBar.appendChild(playPauseBtn);
+            controlsBar.appendChild(seekSlider);
+            controlsBar.appendChild(timeSpan);
+            controlsBar.appendChild(metaSpan);
+            controlsBar.appendChild(volGroup);
             card.appendChild(controlsBar);
-        } else {
+        }
+
+        // IMAGE CARD
+        else {
             const mime = mediaObj.mime || "image/webp";
             badge.textContent = `#${index + 1} (${mediaObj.w}x${mediaObj.h})`;
 
@@ -1123,11 +1354,11 @@ function initEventListeners() {
         if (currentMode !== "single" || event.button !== 0) {
             return;
         }
-        if (event.target.closest(".nav-btn")) {
+        if (event.target.closest(".nav-btn") || event.target.closest(".webp-controls")) {
             return;
         }
         const target = getCurrentFullscreenTarget();
-        if (!target) {
+        if (!target || (target.meta && (target.meta.mediaType === "audio" || target.meta.type === "audio"))) {
             return;
         }
         event.preventDefault();
@@ -1147,7 +1378,8 @@ function initEventListeners() {
         if (currentMode !== "single" || !viewerEl.contains(event.target)) {
             return;
         }
-        if (viewState.isSmallImage || mediaList.length === 0 || !getCurrentFullscreenTarget()) {
+        const target = getCurrentFullscreenTarget();
+        if (viewState.isSmallImage || mediaList.length === 0 || !target || (target.meta && (target.meta.mediaType === "audio" || target.meta.type === "audio"))) {
             return;
         }
         event.preventDefault();
@@ -1227,5 +1459,3 @@ function initEventListeners() {
     initEventListeners();
     connectWebSocket();
 })();
-
-
