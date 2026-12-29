@@ -70,11 +70,11 @@ A standalone custom node for **ComfyUI** designed for real-time remote previewin
    ```
 2. Clone this repository:
    ```bash
-   git clone https://github.com
+   git clone https://github.com/adnovea/comfyui-adn-webpreview
    ```
 3. Install Python dependencies (*if required*):
    ```bash
-   cd comfyui-ADN-image-toolbox
+   cd comfyui-adn-webpreview
    pip install -r requirements.txt
    ```
 4. Restart ComfyUI.

@@ -14,6 +14,8 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
+const DEFAULT_NODE_WIDTH = 340;
+
 app.registerExtension({
     name: "ADN.AnyWebPreview",
     async beforeRegisterNodeDef(nodeType, nodeData, app) {
@@ -49,6 +51,11 @@ app.registerExtension({
                         alert(`Communication error with ComfyUI backend:\n${err}`);
                     }
                 });
+
+                if (typeof this.computeSize === "function" && typeof this.setSize === "function") {
+                    const minSize = this.computeSize();
+                    this.setSize([Math.max(DEFAULT_NODE_WIDTH, minSize[0]), minSize[1]]);
+                }
 
                 return res;
             };

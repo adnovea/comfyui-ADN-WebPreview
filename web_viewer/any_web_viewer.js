@@ -26,7 +26,7 @@ const VIEWER_NAME = "ADN Media Viewer";
 const VIEWER_VERSION = "v2.0.0";
 const VIEWER_DATE = "December 19, 2026";
 const VIEWER_CREDITS = `AdNovea® - ©2005-${new Date().getFullYear()}`;
-const VIEWER_WEBSITE = "https://github.com";
+const VIEWER_WEBSITE = "https://github.com/adnovea/comfyui-ADN-WebPreview";
 const VIEWER_COPYRIGHT = "Licence GPL3";
 
 
@@ -65,21 +65,29 @@ const SUPPORTED_LANGUAGES = [
     { code: "es", file: "es", label: "Español" },
     { code: "it", file: "it", label: "Italiano" },
     { code: "pt", file: "pt", label: "Português" },
-    { code: "zh", file: "zh", label: "简体中文" },
-    { code: "zh-tw", file: "zh-TW", label: "繁體中文" },
-    { code: "hi", file: "hi", label: "हिन्दी" },
+    { code: "zh", file: "zh", label: "????" },
+    { code: "zh-tw", file: "zh-TW", label: "????" },
+    { code: "hi", file: "hi", label: "??????" },
     { code: "id", file: "id", label: "Bahasa Indonesia" },
-    { code: "ar", file: "ar", label: "العربية" },
-    { code: "bn", file: "bn", label: "বাংলা" },
-    { code: "ja", file: "ja", label: "日本語" },
-    { code: "ko", file: "ko", label: "한국어" },
-    { code: "ur", file: "ur", label: "اردو" }
+    { code: "ar", file: "ar", label: "???????" },
+    { code: "bn", file: "bn", label: "?????" },
+    { code: "ja", file: "ja", label: "???" },
+    { code: "ko", file: "ko", label: "???" },
+    { code: "ur", file: "ur", label: "????" }
 ];
 
 let currentLang = "en";
 let translations = { ...DEFAULT_TRANSLATIONS };
 let wsConnectionState = "disconnected";
 
+/**
+ * Translates a localization key into the active language and replaces
+ * any `{placeholder}` tokens with provided parameter values.
+ *
+ * @param {string} key - The translation dictionary key.
+ * @param {Object<string, string|number>} [params={}] - Key-value pairs for string interpolation.
+ * @returns {string} The localized and interpolated string.
+ */
 function t(key, params = {}) {
     let text = translations[key] || DEFAULT_TRANSLATIONS[key] || key;
     for (const [k, v] of Object.entries(params)) {
@@ -88,17 +96,30 @@ function t(key, params = {}) {
     return text;
 }
 
+/**
+ * Resolves a raw browser or URL language tag (e.g., "fr-FR", "zh-TW") to the closest
+ * matching entry in SUPPORTED_LANGUAGES, falling back to English ("en").
+ *
+ * @param {string} rawLang - Raw language identifier string.
+ * @returns {{code: string, file: string, label: string}} Matched language descriptor.
+ */
 function resolveSupportedLanguage(rawLang) {
     const normalized = String(rawLang || "en").trim().toLowerCase();
+    // Try an exact match first (important for regional variants like zh-tw)
     const exact = SUPPORTED_LANGUAGES.find((item) => item.code === normalized);
     if (exact) {
         return exact;
     }
+    // Fall back to the primary language subtag (e.g., "fr" from "fr-CA")
     const base = normalized.split("-")[0];
     const baseMatch = SUPPORTED_LANGUAGES.find((item) => item.code === base);
     return baseMatch || SUPPORTED_LANGUAGES.find((item) => item.code === "en");
 }
 
+/**
+ * Updates the WebSocket connection status indicator text in the toolbar
+ * based on the current `wsConnectionState`.
+ */
 function updateConnectionStatusUI() {
     if (!statusEl) {
         return;
@@ -112,6 +133,10 @@ function updateConnectionStatusUI() {
     }
 }
 
+/**
+ * Updates the media item counter badge in the toolbar with proper
+ * singular/plural localization rules.
+ */
 function updateCounterUI() {
     if (!counterEl) {
         return;
@@ -126,6 +151,10 @@ function updateCounterUI() {
     }
 }
 
+/**
+ * Rebuilds the options inside the history retention dropdown (`#history-limit-select`)
+ * whenever the active language changes, preserving the user's current selection.
+ */
 function updateHistorySelectorUI() {
     const historySelectEl = document.getElementById("history-limit-select");
     if (!historySelectEl) {
@@ -149,6 +178,9 @@ function updateHistorySelectorUI() {
     historySelectEl.value = currentValue;
 }
 
+/**
+ * Updates localized labels and tooltips on the About button and modal dialog.
+ */
 function updateAboutModalUI() {
     const infoBtnEl = document.getElementById("info-btn");
     if (infoBtnEl) {
@@ -174,6 +206,10 @@ function updateAboutModalUI() {
     if (closeBtnEl) closeBtnEl.textContent = t("about_close_btn");
 }
 
+/**
+ * Updates the Grid/Fullscreen toggle button label to reflect the opposite
+ * target mode the user can switch into.
+ */
 function updateModeButtonUI() {
     const toggleBtn = document.getElementById("btn-toggle-mode");
     if (!toggleBtn) {
@@ -182,6 +218,10 @@ function updateModeButtonUI() {
     toggleBtn.textContent = currentMode === "grid" ? t("single_btn") : t("grid_btn");
 }
 
+/**
+ * Synchronizes all static `[data-i18n]` elements and dynamic widgets
+ * with the currently active translation dictionary.
+ */
 function applyTranslationsToDOM() {
     document.documentElement.lang = currentLang;
     document.querySelectorAll("[data-i18n]").forEach((el) => {
@@ -198,6 +238,13 @@ function applyTranslationsToDOM() {
     updateToolbarInfo();
 }
 
+/**
+ * Asynchronously fetches `/locales/<lang>.json` from the server, merges it
+ * with `DEFAULT_TRANSLATIONS`, and applies it to the DOM.
+ *
+ * @param {string} rawLang - Desired language code.
+ * @returns {Promise<void>}
+ */
 async function loadLanguage(rawLang) {
     const entry = resolveSupportedLanguage(rawLang);
 
@@ -208,6 +255,7 @@ async function loadLanguage(rawLang) {
             translations = { ...DEFAULT_TRANSLATIONS, ...loaded };
             currentLang = entry.code;
         } else if (entry.code !== "en") {
+            // Attempt loading en.json from disk before falling back to hardcoded strings
             const fallbackResponse = await fetch("/locales/en.json", { cache: "no-cache" });
             if (fallbackResponse.ok) {
                 translations = { ...DEFAULT_TRANSLATIONS, ...(await fallbackResponse.json()) };
@@ -233,6 +281,10 @@ async function loadLanguage(rawLang) {
     applyTranslationsToDOM();
 }
 
+/**
+ * Creates or binds the history retention dropdown selector (`#history-limit-select`)
+ * in the toolbar and attaches its change handler.
+ */
 function initHistorySelector() {
     let historySelectEl = document.getElementById("history-limit-select");
     if (!historySelectEl) {
@@ -247,6 +299,7 @@ function initHistorySelector() {
         historySelectEl.style.fontSize = "12px";
         historySelectEl.style.cursor = "pointer";
 
+        // Replace legacy checkbox element if present, otherwise insert before Clear button
         if (keepHistoryEl) {
             const parentLabel = keepHistoryEl.closest("label");
             if (parentLabel && parentLabel.parentElement) {
@@ -271,6 +324,10 @@ function initHistorySelector() {
     });
 }
 
+/**
+ * Injects the circular "?" info button into the toolbar and constructs the
+ * modal overlay displaying version, credits, date, and license metadata.
+ */
 function initAboutPopup() {
     if (!document.getElementById("info-btn") && statusEl && statusEl.parentElement) {
         const infoBtn = document.createElement("button");
@@ -324,6 +381,7 @@ function initAboutPopup() {
             </div>
         `;
 
+        // Close modal when clicking outside the inner dialog box
         overlay.addEventListener("click", (event) => {
             if (event.target === overlay) {
                 toggleAboutModal(false);
@@ -341,6 +399,11 @@ function initAboutPopup() {
     updateAboutModalUI();
 }
 
+/**
+ * Opens or closes the About modal overlay.
+ *
+ * @param {boolean} show - True to display the modal, false to hide it.
+ */
 function toggleAboutModal(show) {
     const modalEl = document.getElementById("about-modal");
     if (!modalEl) {
@@ -349,6 +412,10 @@ function toggleAboutModal(show) {
     modalEl.style.display = show ? "flex" : "none";
 }
 
+/**
+ * Creates and populates the language dropdown (`#lang-select`) in the toolbar
+ * with all languages defined in SUPPORTED_LANGUAGES.
+ */
 function initLanguageSelector() {
     let selectEl = document.getElementById("lang-select");
 
@@ -391,6 +458,12 @@ function initLanguageSelector() {
     });
 }
 
+/**
+ * Bootstraps the internationalization subsystem: initializes toolbar controls,
+ * detects `?lang=` URL override or browser locale, and loads translations.
+ *
+ * @returns {Promise<void>}
+ */
 async function initI18n() {
     const urlParams = new URLSearchParams(window.location.search);
     const forcedLang = urlParams.get("lang");
@@ -442,7 +515,10 @@ const keepHistoryEl = document.getElementById("keep-history");
 const toolbarEl = document.getElementById("toolbar");
 const toggleToolbarBtn = document.getElementById("toggle-toolbar-btn");
 
-
+/**
+ * Enforces the active `historyLimitMode` by slicing `mediaList` to the maximum
+ * allowed item count and re-rendering the gallery if items were trimmed.
+ */
 function enforceHistoryLimit() {
     if (historyLimitMode === "all") {
         return;
@@ -457,12 +533,24 @@ function enforceHistoryLimit() {
     }
 }
 
+/**
+ * Measures the usable inner dimensions of the `#viewer` container,
+ * falling back to window dimensions when layout sizes are unavailable.
+ *
+ * @returns {{w: number, h: number}} Viewport width and height in pixels.
+ */
 function getViewportSize() {
     const w = viewerEl.clientWidth > 0 ? viewerEl.clientWidth : window.innerWidth;
     const h = viewerEl.clientHeight > 0 ? viewerEl.clientHeight : Math.max(100, window.innerHeight - TOOLBAR_HEIGHT);
     return { w, h };
 }
 
+/**
+ * Returns the active `<img>` element and its corresponding metadata object
+ * when in `"single"` (fullscreen) mode.
+ *
+ * @returns {{img: HTMLImageElement, meta: Object}|null} Target pair or null.
+ */
 function getCurrentFullscreenTarget() {
     if (currentMode !== "single" || mediaList.length === 0) {
         return null;
@@ -476,6 +564,10 @@ function getCurrentFullscreenTarget() {
     return img && meta ? { img, meta } : null;
 }
 
+/**
+ * Updates the zoom percentage and filename badges in the toolbar when
+ * viewing a single item in fullscreen mode.
+ */
 function updateToolbarInfo() {
     if (!zoomInfoEl || !filenameInfoEl) {
         return;
@@ -489,6 +581,7 @@ function updateToolbarInfo() {
     const currentMeta = mediaList[currentIndex];
     const isAudio = currentMeta && (currentMeta.mediaType === "audio" || currentMeta.type === "audio");
 
+    // Hide zoom readout for audio cards since cover art is not zoomable
     if (isAudio) {
         zoomInfoEl.style.display = "none";
     } else {
@@ -508,6 +601,10 @@ function updateToolbarInfo() {
     }
 }
 
+/**
+ * Clamps `viewState.panX` and `viewState.panY` so the scaled image cannot
+ * be dragged completely outside the visible viewport boundaries.
+ */
 function clampPan() {
     const vp = getViewportSize();
     const scaledW = viewState.imgW * viewState.scale;
@@ -520,6 +617,10 @@ function clampPan() {
     viewState.panY = Math.min(maxPanY, Math.max(-maxPanY, viewState.panY));
 }
 
+/**
+ * Applies the current `panX`, `panY`, and `scale` values as a CSS 2D transform
+ * on the active fullscreen image and refreshes toolbar info.
+ */
 function applyTransform() {
     const target = getCurrentFullscreenTarget();
     if (!target) {
@@ -530,13 +631,17 @@ function applyTransform() {
     updateToolbarInfo();
 }
 
+/**
+ * Computes the initial fit-to-screen zoom level for the current fullscreen media
+ * item and resets pan offsets to center.
+ */
 function resetFullscreenTransform() {
     const target = getCurrentFullscreenTarget();
     if (!target) {
         updateToolbarInfo();
         return;
     }
-    // Keep audio cover art managed by CSS layout without inline image transform
+    // Audio cover art sizing is handled purely by CSS flexbox rules
     if (target.meta && (target.meta.mediaType === "audio" || target.meta.type === "audio")) {
         target.img.style.transform = "";
         updateToolbarInfo();
@@ -552,6 +657,7 @@ function resetFullscreenTransform() {
     viewState.panX = 0;
     viewState.panY = 0;
 
+    // Images smaller than the viewport stay at 1:1 native resolution
     if (imgW <= vp.w && imgH <= vp.h) {
         viewState.isSmallImage = true;
         viewState.scale = 1;
@@ -570,6 +676,11 @@ function resetFullscreenTransform() {
     applyTransform();
 }
 
+/**
+ * Switches the viewer layout between `"grid"` and `"single"` (fullscreen) modes.
+ *
+ * @param {"grid"|"single"} mode - Target display mode.
+ */
 function setDisplayMode(mode) {
     hideMetadataTooltip();
     currentMode = mode;
@@ -578,6 +689,11 @@ function setDisplayMode(mode) {
     renderGallery();
 }
 
+/**
+ * Advances or rewinds `currentIndex` cyclically in fullscreen mode.
+ *
+ * @param {number} direction - Step offset (`-1` for previous, `+1` for next).
+ */
 function stepMedia(direction) {
     if (mediaList.length === 0) {
         return;
@@ -586,12 +702,49 @@ function stepMedia(direction) {
     renderGallery();
 }
 
+/**
+ * Empties the entire media gallery and resets `currentIndex` to zero.
+ */
 function clearGallery() {
     mediaList = [];
     currentIndex = 0;
     renderGallery();
 }
 
+/**
+ * Removes a single media card from `mediaList` at the specified index,
+ * adjusts `currentIndex` safely, and re-renders the gallery.
+ *
+ * @param {number} index - Zero-based index of the card to remove.
+ */
+function removeMediaItem(index) {
+    if (index < 0 || index >= mediaList.length) {
+        return;
+    }
+    // Remove the targeted item from the state array
+    mediaList.splice(index, 1);
+
+    // Handle empty list or out-of-bounds active index after deletion
+    if (mediaList.length === 0) {
+        currentIndex = 0;
+        if (currentMode === "single") {
+            setDisplayMode("grid");
+            return;
+        }
+    } else if (currentIndex >= mediaList.length) {
+        currentIndex = mediaList.length - 1;
+    }
+
+    renderGallery();
+}
+
+/**
+ * Escapes HTML special characters (`&`, `<`, `>`, `"`, `'`) to safely render
+ * untrusted strings inside innerHTML templates.
+ *
+ * @param {*} value - Input value to sanitize.
+ * @returns {string} HTML-escaped string.
+ */
 function escapeHtml(value) {
     return String(value)
         .replace(/&/g, "&amp;")
@@ -601,6 +754,9 @@ function escapeHtml(value) {
         .replace(/'/g, "&#039;");
 }
 
+/**
+ * Cancels any pending hover timer and hides the floating metadata tooltip.
+ */
 function hideMetadataTooltip() {
     if (hoverTimer !== null) {
         clearTimeout(hoverTimer);
@@ -613,6 +769,14 @@ function hideMetadataTooltip() {
     }
 }
 
+/**
+ * Positions the floating metadata tooltip next to the mouse cursor while
+ * keeping it clamped inside the visible browser window bounds.
+ *
+ * @param {HTMLElement} tip - Tooltip container element.
+ * @param {number} clientX - Cursor horizontal viewport coordinate.
+ * @param {number} clientY - Cursor vertical viewport coordinate.
+ */
 function positionMetadataTooltip(tip, clientX, clientY) {
     const offset = 14;
     const rect = tip.getBoundingClientRect();
@@ -630,6 +794,14 @@ function positionMetadataTooltip(tip, clientX, clientY) {
     tip.style.top = `${top}px`;
 }
 
+/**
+ * Populates and displays the metadata tooltip for a media card, rendering
+ * `thumbnail` data URIs as inline preview images.
+ *
+ * @param {Object} metadata - Key-value metadata dictionary attached to a media item.
+ * @param {number} clientX - Cursor X coordinate where hover started.
+ * @param {number} clientY - Cursor Y coordinate where hover started.
+ */
 function showMetadataTooltip(metadata, clientX, clientY) {
     const tip = tooltipEl || document.getElementById("metadata-tooltip");
     if (!tip || !metadata || typeof metadata !== "object") {
@@ -644,7 +816,7 @@ function showMetadataTooltip(metadata, clientX, clientY) {
 
     tip.innerHTML = entries
         .map(([key, val]) => {
-            // Display 'thumbnail' Data URI as an image preview fitted to tooltip width
+            // Render embedded base64 thumbnail previews as an <img> element
             if (key === "thumbnail" && typeof val === "string" && val.startsWith("data:image/")) {
                 return `<div class="meta-row"><span class="meta-key">${escapeHtml(key)} :</span><img class="meta-thumbnail" src="${escapeHtml(val)}" alt="thumbnail" /></div>`;
             }
@@ -657,7 +829,7 @@ function showMetadataTooltip(metadata, clientX, clientY) {
     tip.style.display = "block";
     positionMetadataTooltip(tip, clientX, clientY);
 
-    // Reposition tooltip once the thumbnail image finishes decoding
+    // Recalculate tooltip position once an asynchronous thumbnail image finishes loading
     const thumbImg = tip.querySelector(".meta-thumbnail");
     if (thumbImg && !thumbImg.complete) {
         thumbImg.addEventListener("load", () => {
@@ -668,9 +840,15 @@ function showMetadataTooltip(metadata, clientX, clientY) {
     }
 }
 
+/**
+ * Attaches delayed hover (`mouseenter`) and exit (`mouseleave`, `mousedown`)
+ * listeners to a gallery card to trigger its metadata tooltip in grid view.
+ *
+ * @param {HTMLElement} element - Card DOM element.
+ * @param {Object} metadata - Metadata dictionary for the card.
+ */
 function bindHoverMetadata(element, metadata) {
     element.addEventListener("mouseenter", (event) => {
-
         if (currentMode !== "grid" || event.target.tagName === "AUDIO") {
             return;
         }
@@ -697,8 +875,14 @@ function bindHoverMetadata(element, metadata) {
 let activeWebpPlayers = [];
 
 /**
- * Decodes an animated WebP base64 stream into individual frames using ImageDecoder
- * and renders them onto a <canvas> with frame-accurate pause, resume, and rewind.
+ * Decodes a base64 animated WebP image via the browser `ImageDecoder` API
+ * into individual `ImageBitmap` frames and drives canvas playback with
+ * play/pause, rewind, and cleanup controls.
+ *
+ * @param {Object} mediaObj - Media descriptor containing `b64`, `w`, `h`, and `fps`.
+ * @param {HTMLCanvasElement} canvasEl - Target canvas element for frame rendering.
+ * @param {function(number, number): void} [onFrameStep] - Optional progress callback `(currentFrame, totalFrames)`.
+ * @returns {Promise<{togglePlayPause: Function, rewind: Function, destroy: Function}>}
  */
 async function attachAnimatedWebpPlayer(mediaObj, canvasEl, onFrameStep) {
     const binaryStr = atob(mediaObj.b64);
@@ -788,10 +972,15 @@ async function attachAnimatedWebpPlayer(mediaObj, canvasEl, onFrameStep) {
     return controller;
 }
 
-
 let activeVideoTimers = [];
 let activeVideoAudios = [];
 
+/**
+ * Formats a numeric duration in seconds into a zero-padded `MM:SS` timestamp.
+ *
+ * @param {number} seconds - Duration in seconds.
+ * @returns {string} Formatted timestamp string.
+ */
 function formatMediaTime(seconds) {
     const safeSec = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
     const mins = Math.floor(safeSec / 60);
@@ -799,6 +988,14 @@ function formatMediaTime(seconds) {
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+/**
+ * Converts a base64-encoded binary string into a browser Blob Object URL
+ * so `<audio>` elements can reliably seek and play across all browsers.
+ *
+ * @param {string} b64Data - Base64 payload without data URI prefix.
+ * @param {string} mimeType - MIME type (e.g., `"audio/mpeg"`).
+ * @returns {string} Revocable `blob:` URL.
+ */
 function base64ToBlobUrl(b64Data, mimeType) {
     const byteChars = atob(b64Data);
     const byteNumbers = new Array(byteChars.length);
@@ -810,10 +1007,15 @@ function base64ToBlobUrl(b64Data, mimeType) {
     return URL.createObjectURL(blob);
 }
 
+/**
+ * Rebuilds the entire media gallery DOM inside `#viewer` from `mediaList`,
+ * creating dedicated cards for text, audio, video, and image items along with
+ * metadata badges, playback controls, and individual close buttons.
+ */
 function renderGallery() {
     hideMetadataTooltip();
 
-    // Preserve playback position and play/pause state for standalone audio items before re-rendering
+    // Snapshot playback position and volume of existing standalone audio players before DOM reset
     const existingItems = viewerEl.querySelectorAll(".item");
     existingItems.forEach((itemEl, idx) => {
         const audioEl = itemEl.querySelector("audio");
@@ -826,6 +1028,7 @@ function renderGallery() {
         }
     });
 
+    // Clear active frame-playback intervals and revoke video audio Blob URLs
     activeVideoTimers.forEach((id) => clearInterval(id));
     activeVideoTimers = [];
 
@@ -840,6 +1043,7 @@ function renderGallery() {
     });
     activeVideoAudios = [];
 
+    // Preserve previous/next fullscreen navigation buttons across container clear
     const navButtons = Array.from(viewerEl.querySelectorAll(".nav-btn"));
     viewerEl.innerHTML = "";
     navButtons.forEach((btn) => viewerEl.appendChild(btn));
@@ -857,7 +1061,9 @@ function renderGallery() {
         const isVideo = mediaObj.mediaType === "video" || mediaObj.type === "video";
         const isText = mediaObj.mediaType === "text" || mediaObj.type === "text";
 
-        // TEXT CARD
+        // ----------------------------------------------------------------------
+        // 1. TEXT CARD RENDERING
+        // ----------------------------------------------------------------------
         if (isText) {
             badge.textContent = `#${index + 1} (${mediaObj.data_type || "TEXT"} \u2022 ${mediaObj.lines} L \u2022 ${mediaObj.chars} C)`;
             card.appendChild(badge);
@@ -875,6 +1081,7 @@ function renderGallery() {
                     event.stopPropagation();
                     let copied = false;
 
+                    // Prefer async Clipboard API in secure contexts, with textarea fallback
                     if (navigator.clipboard && window.isSecureContext) {
                         try {
                             await navigator.clipboard.writeText(textStr);
@@ -916,6 +1123,7 @@ function renderGallery() {
             pre.className = "text-card-content";
             pre.textContent = textStr;
 
+            // Toggle between grid and fullscreen unless user is selecting text
             body.addEventListener("click", (event) => {
                 if (window.getSelection && window.getSelection().toString().length > 0) {
                     return;
@@ -931,9 +1139,12 @@ function renderGallery() {
             body.appendChild(pre);
             card.appendChild(body);
         }
-            
+
+        // ----------------------------------------------------------------------
+        // 2. AUDIO CARD RENDERING
+        // ----------------------------------------------------------------------
         else if (isAudio) {
-            badge.textContent = `#${index + 1} (${mediaObj.duration}s � ${mediaObj.sample_rate}Hz � ${mediaObj.channels}ch)`;
+            badge.textContent = `#${index + 1} (${mediaObj.duration}s • ${mediaObj.sample_rate}Hz • ${mediaObj.channels}ch)`;
 
             const body = document.createElement("div");
             body.className = "audio-card-body";
@@ -942,7 +1153,7 @@ function renderGallery() {
                 ? mediaObj.metadata.thumbnail
                 : null;
 
-            // Create the <audio> element once and reuse it across grid/single view switches
+            // Reuse existing <audio> instance so playback continues seamlessly across view switches
             if (!mediaObj.audioElement) {
                 const audioEl = document.createElement("audio");
                 audioEl.controls = true;
@@ -965,7 +1176,7 @@ function renderGallery() {
             });
 
             if (thumbUri) {
-                // Display thumbnail cover art above the audio player bar
+                // Render embedded album/cover art thumbnail above the audio bar
                 body.classList.add("has-thumbnail");
                 const coverImg = document.createElement("img");
                 coverImg.className = "audio-cover-art";
@@ -987,14 +1198,16 @@ function renderGallery() {
             card.appendChild(badge);
             card.appendChild(body);
         }
-            
 
-        // VIDEO CARD
+        // ----------------------------------------------------------------------
+        // 3. VIDEO CARD RENDERING (FRAME SEQUENCE + OPTIONAL AUDIO TRACK)
+        // ----------------------------------------------------------------------
         else if (isVideo) {
             const frames = Array.isArray(mediaObj.frames_b64) && mediaObj.frames_b64.length > 0
                 ? mediaObj.frames_b64
                 : (mediaObj.b64 ? [mediaObj.b64] : []);
 
+            // Initialize persistent per-video playback state defaults
             if (mediaObj.isPaused === undefined) {
                 mediaObj.isPaused = true;
             }
@@ -1013,7 +1226,7 @@ function renderGallery() {
                 ? mediaObj.duration
                 : (frames.length / fps);
             const mime = mediaObj.mime || "image/webp";
-            badge.textContent = `#${index + 1} (${mediaObj.w}x${mediaObj.h} � ${fps}fps � ${totalDuration}s)`;
+            badge.textContent = `#${index + 1} (${mediaObj.w}x${mediaObj.h} • ${fps}fps • ${totalDuration}s)`;
 
             const img = document.createElement("img");
             img.src = frames.length > 0 ? `data:${mime};base64,${frames[mediaObj.frameIndex]}` : "";
@@ -1039,7 +1252,7 @@ function renderGallery() {
             card.appendChild(badge);
             card.appendChild(img);
 
-            // Embedded audio track via Blob URL for cross-browser compatibility (Firefox/Chrome/Edge)
+            // Create synchronized audio element via Blob URL when video carries an audio track
             const hasAudio = Boolean(mediaObj.audio && mediaObj.audio.b64);
             let videoAudioEl = null;
             if (hasAudio) {
@@ -1082,10 +1295,6 @@ function renderGallery() {
             const timeSpan = document.createElement("span");
             timeSpan.className = "webp-time";
 
-            const metaSpan = document.createElement("span");
-            metaSpan.className = "webp-meta";
-            metaSpan.textContent = `${fps} fps � ${totalDuration}s`;
-
             const volGroup = document.createElement("div");
             volGroup.className = "webp-vol-group";
 
@@ -1106,6 +1315,9 @@ function renderGallery() {
             volSlider.value = String(mediaObj.volume);
             volSlider.disabled = !hasAudio;
 
+            /**
+             * Aligns the companion audio track playback head with the current video frame.
+             */
             const syncAudioPosition = () => {
                 if (!videoAudioEl) return;
                 const targetTime = mediaObj.frameIndex / fps;
@@ -1118,6 +1330,9 @@ function renderGallery() {
                 } catch (_) {}
             };
 
+            /**
+             * Updates play/pause icon, timeline slider, timestamp label, and mute icon.
+             */
             const refreshBarUI = () => {
                 playPauseBtn.innerHTML = mediaObj.isPaused ? playSvg : pauseSvg;
                 seekSlider.value = String(mediaObj.frameIndex);
@@ -1134,6 +1349,9 @@ function renderGallery() {
             let intervalId = null;
             const intervalMs = Math.max(10, Math.round(1000 / fps));
 
+            /**
+             * Pauses frame progression and companion audio playback.
+             */
             const pausePlayback = () => {
                 mediaObj.isPaused = true;
                 clearInterval(intervalId);
@@ -1143,6 +1361,9 @@ function renderGallery() {
                 refreshBarUI();
             };
 
+            /**
+             * Starts frame-by-frame playback loop at target FPS and plays companion audio.
+             */
             const startPlayback = () => {
                 clearInterval(intervalId);
                 if (frames.length <= 1) return;
@@ -1227,12 +1448,13 @@ function renderGallery() {
             controlsBar.appendChild(playPauseBtn);
             controlsBar.appendChild(seekSlider);
             controlsBar.appendChild(timeSpan);
-            controlsBar.appendChild(metaSpan);
             controlsBar.appendChild(volGroup);
             card.appendChild(controlsBar);
         }
 
-        // IMAGE CARD
+        // ----------------------------------------------------------------------
+        // 4. STATIC IMAGE CARD RENDERING
+        // ----------------------------------------------------------------------
         else {
             const mime = mediaObj.mime || "image/webp";
             badge.textContent = `#${index + 1} (${mediaObj.w}x${mediaObj.h})`;
@@ -1262,6 +1484,7 @@ function renderGallery() {
             card.appendChild(img);
         }
 
+        // Display bottom filename caption in Grid mode when a valid filename is provided
         const rawName = mediaObj && mediaObj.filename ? mediaObj.filename : "";
         const fname = rawName !== "None" ? rawName : "";
         if (currentMode === "grid" && fname) {
@@ -1271,6 +1494,21 @@ function renderGallery() {
             caption.title = fname;
             card.appendChild(caption);
         }
+
+        // Create and attach the individual close button in the top-right corner of the card
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "card-close-btn";
+        closeBtn.innerHTML = "&#10005;";
+        closeBtn.title = "Close";
+        closeBtn.addEventListener("mousedown", (event) => {
+            event.stopPropagation();
+        });
+        closeBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            removeMediaItem(index);
+        });
+        card.appendChild(closeBtn);
 
         bindHoverMetadata(card, mediaObj.metadata);
         viewerEl.appendChild(card);
@@ -1283,6 +1521,12 @@ function renderGallery() {
     }
 }
 
+/**
+ * Establishes a real-time WebSocket connection to `/ws` on the current host,
+ * parses incoming ComfyUI media batches (images, audios, videos, texts),
+ * prepends them to `mediaList` according to `historyLimitMode`, and auto-reconnects
+ * every 1.5 seconds if the connection drops.
+ */
 function connectWebSocket() {
     const ws = new WebSocket(`ws://${location.host}/ws`);
 
@@ -1311,6 +1555,7 @@ function connectWebSocket() {
             return;
         }
 
+        // Apply selected history retention policy to incoming batch
         if (historyLimitMode === "none") {
             mediaList = incoming;
         } else if (historyLimitMode === "all") {
@@ -1325,8 +1570,12 @@ function connectWebSocket() {
     };
 }
 
+/**
+ * Registers all toolbar button clicks, fullscreen mouse drag-to-pan,
+ * cursor-centered wheel zoom, window resize, and keyboard navigation handlers.
+ */
 function initEventListeners() {
-
+    // Collapse or expand the top toolbar while keeping the toggle button accessible
     if (toggleToolbarBtn && toolbarEl) {
         toggleToolbarBtn.addEventListener("click", () => {
             const isCollapsed = document.body.classList.toggle("toolbar-collapsed");
@@ -1342,7 +1591,7 @@ function initEventListeners() {
             }
         });
     }
-    
+
     document.getElementById("btn-toggle-mode").addEventListener("click", () => {
         setDisplayMode(currentMode === "grid" ? "single" : "grid");
     });
@@ -1350,11 +1599,12 @@ function initEventListeners() {
     document.getElementById("prev-btn").addEventListener("click", () => stepMedia(-1));
     document.getElementById("next-btn").addEventListener("click", () => stepMedia(1));
 
+    // Begin image drag-to-pan in fullscreen mode (ignoring interactive buttons/controls)
     viewerEl.addEventListener("mousedown", (event) => {
         if (currentMode !== "single" || event.button !== 0) {
             return;
         }
-        if (event.target.closest(".nav-btn") || event.target.closest(".webp-controls")) {
+        if (event.target.closest(".nav-btn") || event.target.closest(".webp-controls") || event.target.closest(".card-close-btn")) {
             return;
         }
         const target = getCurrentFullscreenTarget();
@@ -1374,6 +1624,7 @@ function initEventListeners() {
         }
     }, true);
 
+    // Cursor-anchored mouse wheel zoom in fullscreen mode
     document.addEventListener("wheel", (event) => {
         if (currentMode !== "single" || !viewerEl.contains(event.target)) {
             return;
@@ -1395,6 +1646,7 @@ function initEventListeners() {
             return;
         }
 
+        // Adjust pan offsets so the pixel under the mouse pointer remains stationary
         const rect = viewerEl.getBoundingClientRect();
         const mouseX = event.clientX - (rect.left + rect.width / 2);
         const mouseY = event.clientY - (rect.top + rect.height / 2);
@@ -1407,6 +1659,7 @@ function initEventListeners() {
         applyTransform();
     }, { capture: true, passive: false });
 
+    // Update pan coordinates while dragging a zoomed fullscreen image
     window.addEventListener("mousemove", (event) => {
         if (!viewState.isDragging || currentMode !== "single") {
             return;
@@ -1414,6 +1667,7 @@ function initEventListeners() {
         const dx = event.clientX - viewState.startX;
         const dy = event.clientY - viewState.startY;
 
+        // Distinguish intentional drag from simple click (> 4px threshold)
         if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
             viewState.hasMoved = true;
         }
@@ -1422,7 +1676,7 @@ function initEventListeners() {
         viewState.panY = viewState.origPanY + dy;
         applyTransform();
     }, true);
-
+        // End drag-to-pan gesture on mouse button release
     window.addEventListener("mouseup", (event) => {
         if (!viewState.isDragging || event.button !== 0) {
             return;
@@ -1434,12 +1688,14 @@ function initEventListeners() {
         }
     }, true);
 
+    // Recompute fit-to-screen zoom scale when browser window resizes
     window.addEventListener("resize", () => {
         if (currentMode === "single") {
             resetFullscreenTransform();
         }
     });
 
+    // Global keyboard shortcuts (Escape closes modal/fullscreen; Left/Right arrows navigate)
     document.addEventListener("keydown", (event) => {
         const modalEl = document.getElementById("about-modal");
         if (event.key === "Escape" && modalEl && modalEl.style.display === "flex") {
@@ -1454,8 +1710,13 @@ function initEventListeners() {
     });
 }
 
+/**
+ * Application entry point: initializes internationalization and UI selectors,
+ * binds DOM/keyboard/mouse listeners, and opens the WebSocket connection.
+ */
 (async () => {
     await initI18n();
     initEventListeners();
     connectWebSocket();
 })();
+

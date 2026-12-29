@@ -304,6 +304,36 @@
             color: #fff;
         }
 
+        /* Individual close button per card */
+        .card-close-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(37, 37, 37, 0.9);
+            border: 1px solid #444;
+            color: #ccc;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border-radius: 3px;
+            font-size: 12px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 8;
+        }
+        .card-close-btn:hover {
+            background: #c62828;
+            border-color: #e53935;
+            color: #fff;
+        }
+        /* Shift the Copy button on text cards to avoid overlapping */
+        .item .text-copy-btn {
+            right: 36px;
+        }
+        
         /* Audio card layout inside unified media viewer */
         #viewer .audio-card-body {
             width: 100%;

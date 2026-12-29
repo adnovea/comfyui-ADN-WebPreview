@@ -37,19 +37,17 @@ Depending on the detected runtime type:
 2. Connect any output in your workflow to **`any_input`** (and optionally link **`file_name`** and **`metadata_json`**).
 3. On each execution, the media or text payload is immediately pushed to the connected web browser via WebSocket.
 
-
-
 ---
 
 ## Media Viewer Features
 
 ### Toolbar Controls
 
-* **Collapsible Toolbar (`<` / `>`)**: Click the top-left icon to hide the upper navigation bar and expand the viewer to 100% of the browser window (leaving only a floating restore button).
+* **Collapsible Toolbar**: Click the top-left icon [<] to hide the upper navigation bar and expand the viewer to 100% of the browser window (leaving only a floating restore button).
 * **Grid / Fullscreen Mode**: Switch between a multi-item responsive gallery (**Grid**) and a focused single-item view (**Fullscreen**) with mouse-wheel zoom, click-and-drag panning, and keyboard arrow navigation (`←` / `→` / `Esc`).
 * **History Retention**: Choose to keep all received items, limit the gallery to the last **50** or **20** items, or keep only the latest item (**None**).
-* **Clear**: Immediately empties all items currently displayed in the viewer.
-* **Item Counter**: Displays the total number of items currently loaded in the gallery (plus active zoom percentage and filename in Fullscreen mode).
+* **Clear**: Immediately hide all items currently displayed in the viewer. Press F5 to restore all items.
+* **Item Counter**: Displays the total number of items currently displayed in the viewer (plus active zoom percentage and filename in Fullscreen mode).
 * **Multilingual Interface (15 Languages)**: Automatic browser language detection with a manual selector supporting:
   * English (`en`), Français (`fr`), Deutsch (`de`), Español (`es`), Italiano (`it`), Português (`pt`), 简体中文 (`zh`), 繁體中文 (`zh-TW`), हिन्दी (`hi`), Bahasa Indonesia (`id`), العربية (`ar`), বাংলা (`bn`), 日本語 (`ja`), 한국어 (`ko`), اردو (`ur`).
 * **About / Help (`?`)**: Opens an information modal displaying viewer version, release date, credits, and project repository link.
@@ -57,8 +55,9 @@ Depending on the detected runtime type:
 
 ### Media Cards & Interactive Inspection
 
-* **Text, JSON & ComfyUI Objects**: Displays line and character counts (`#index (TYPE • X L • Y C)`), formatted monospace text, and a one-click clipboard copy button with visual confirmation.
-* **Audio (`MP3` / `WAV`)**: Displays duration, sample rate, and channel count (`#index (Xs • XHz • Xch)`) with an integrated HTML5 audio player.
-* **Video (`WebP`)**: Displays resolution, frame rate, and duration (`#index (WxH • Xfps • Xs)`) with a frame-accurate control bar (Play/Pause `▶`/`⏸`, Rewind `⏮`, live frame counter `current/total`, and status LED — paused by default).
+* **Individual Card Management**: Each card features a close button (`✕`) in the top-right corner to dismiss it from the current view without deleting the underlying data; refreshing the browser (`F5`) restores all previously closed cards from the active session.
+* **Text, JSON & ComfyUI Objects**: Displays line and character counts (`#index (TYPE • X L • Y C)`), formatted monospace text, and a one-click clipboard copy button located in the top-right corner of the card with visual confirmation.
+* **Audio (`MP3` / `WAV`)**: Displays duration (`#index (Xs)`) along with an integrated HTML5 audio player (and embedded cover art thumbnail when available).
+* **Video (`WebP`)**: Displays duration (`#index (Xs)`) with a frame-accurate control bar (Play/Pause `▶`/`⏸`, timeline seek scrubber, elapsed/total time counter, and audio mute/volume controls — paused by default).
 * **Images & Masks (`WebP`)**: Displays resolution dimensions (`#index (WxH)`) and optional filename captions beneath each card in Grid mode.
-* **Hover Metadata Tooltip**: Hovering the mouse pointer over any card for 1 second in Grid mode displays a floating pop-up with all embedded `metadata_json` key-value pairs.
+* **Hover Metadata Tooltip**: Hovering the mouse pointer over any card for 1 second in Grid mode displays a floating pop-up with all embedded `metadata_json` key-value pairs (including thumbnail previews).
