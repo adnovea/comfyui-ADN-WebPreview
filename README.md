@@ -56,11 +56,17 @@ A standalone custom node for **ComfyUI** designed for real-time remote previewin
 
 ## Installation
 
-### Via ComfyUI-Manager (Recommended)
+### Via ComfyUI-Manager
+
+First, check if the nodes are available via **ComfyUI Manager**.
+
+ If not, try the GIT URL or the manual installation steps below:
+
+### Via ComfyUI-Manager GIT URL
 
 1. Open **ComfyUI-Manager** from the main ComfyUI menu.
-2. Click **Install via Git URL** (*if enabled in your Manager configuration*).
-3. Paste `https://github.com`, install it, and restart ComfyUI.
+2. Click **Install via Git URL** *(shall be enabled in your Manager settings)*.
+3. Paste the repository URL, install, and restart ComfyUI.
 
 ### Manual Installation
 
@@ -83,7 +89,7 @@ A standalone custom node for **ComfyUI** designed for real-time remote previewin
 
 ### Upgrade
 
-Updating is not supported. Please delete the existing folder first, then perform a fresh installation..
+GIT or manual installation updating is not supported. Please delete the existing folder first, then perform a fresh installation..
 <br>
 
 ---
